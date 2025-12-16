@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>FR / EN – Emergency Calls</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header>
+  <div>
+  <div class="header-left">
+  <img src="img/mycup-sftrf.png" alt="My Cup of T + SFTRF" class="header-logo">
+  <div>
+    <div class="title">FR / EN + Audio (15 scripts)</div>
+    <div class="subtitle">Autoroute + Tunnel • Cliquez sur 🔊 pour écouter l’anglais</div>
+  </div>
+  <div class="right">
+    <a class="btn" href="index.html">⬅ Retour à l’accueil</a>
+    <a class="btn" href="dragdrop.html">Drag & Drop</a>
+    <a class="btn" href="test.html">Test final</a>
+  </div>
+  <style>
+  .header-left{
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  .header-logo{
+    height: 48px;
+    width: auto;
+    flex-shrink: 0;
+  }
+</style>
+
+</header>
+
+<main>
+  <div class="card">
+    <div class="h1">Scripts en parallèle</div>
+    <p class="p">Chaque script comporte 5 répliques utiles. Vous pouvez écouter chaque réplique anglaise.</p>
+    <ul id="list" class="list"></ul>
+    <div class="footerNote">Astuce : pour mieux mémoriser, écoutez → répétez → reformulez avec vos mots.</div>
+  </div>
+</main>
+
+<script src="js/data.js"></script>
+<script src="js/app.js"></script>
+<script>
+const list = document.getElementById('list');
+
+function render(){
+  list.innerHTML = '';
+  SCRIPTS.forEach(sc=>{
+    const li = document.createElement('li');
+    li.className = 'item';
+    li.innerHTML = `
+      <div class="top">
+        <div>
+          <strong>${sc.id}. ${sc.title}</strong><br>
+          <span class="small">5 répliques FR / EN</span>
+        </div>
+        <span class="badge">📞 Script</span>
+      </div>
+      <div class="grid" style="margin-top:10px;">
+        <div class="card" style="padding:12px;">
+          <div class="small"><strong>FR</strong></div>
+          ${sc.fr.map(s=>`<div style="margin-top:8px;">• ${escapeHTML(s)}</div>`).join('')}
+        </div>
+        <div class="card" style="padding:12px;">
+          <div class="small"><strong>EN</strong> (audio 🔊)</div>
+          ${sc.en.map((s,i)=>`
+            <div style="margin-top:8px; display:flex; align-items:flex-start; justify-content:space-between; gap:10px;">
+              <div>• ${escapeHTML(s)}</div>
+              <button class="btn" type="button" onclick="speakEN('${escapeJS(s)}')">🔊</button>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    `;
+    list.appendChild(li);
+  });
+}
+
+function escapeHTML(str){
+  return String(str).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[m]));
+}
+function escapeJS(str){
+  return String(str).replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/\n/g,'\\n');
+}
+
+render();
+</script>
+</body>
+</html>

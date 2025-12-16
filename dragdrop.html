@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Drag & Drop – FR → EN (Audio)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="stylesheet" href="css/style.css">
+
+<!-- ✅ AMÉLIORATION : hauteur des colonnes auto selon écran + ascenseurs dans chaque colonne -->
+<style>
+  /* Valeur par défaut (s’adapte déjà pas mal) */
+  :root{
+    --colMaxH: 60vh;
+    --panelMinH: 520px;
+  }
+
+  /* Ascenseurs indépendants */
+  .scrollBox{
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    max-height: var(--colMaxH) !important;
+  }
+  .panel{ min-height: var(--panelMinH); }
+
+  /* 📱 Petits écrans */
+  @media (max-width: 900px){
+    :root{
+      --colMaxH: 48vh;
+      --panelMinH: 420px;
+    }
+  }
+
+  /* 🖥️ Écrans moyens */
+  @media (min-width: 901px) and (max-width: 1400px){
+    :root{
+      --colMaxH: 62vh;
+      --panelMinH: 560px;
+    }
+  }
+
+  /* 📽️ Grand écran / vidéoprojecteur */
+  @media (min-width: 1401px){
+    :root{
+      --colMaxH: 72vh;
+      --panelMinH: 640px;
+    }
+  }
+</style>
+</head>
+
+<body>
+<header>
+  <div class="header-left">
+  <img src="img/mycup-sftrf.png" alt="My Cup of T + SFTRF" class="header-logo">
+  <div>
+    <div class="title">My Cup of T + SFTRF — Emergency Calls</div>
+    <div class="subtitle">15 scripts (autoroute + tunnel) • Niveau débutant/intermédiaire • Audio EN (voix IA navigateur)</div>
+  </div>
+</div>
+
+  <div class="right">
+    <a class="btn" href="index.html">⬅ Retour à l’accueil</a>
+    <a class="btn" href="fr-en.html">FR / EN</a>
+    <button class="btn" id="resetBtn" type="button">🔄 Re-mélanger</button>
+    <button class="btn" id="fsBtn" type="button" title="Plein écran (utile en salle)">⛶ Plein écran</button>
+  </div>
+  <style>
+  .header-left{
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  .header-logo{
+    height: 48px;
+    width: auto;
+    flex-shrink: 0;
+  }
+</style>
+
+</header>
+
+<main>
+  <div class="card">
+    <div class="twoCols">
+      <div class="panel">
+        <h2>Colonne FR (à glisser)</h2>
+        <div class="scrollBox" id="frBox"></div>
+        <div class="small">Astuce : vous pouvez faire défiler cette colonne indépendamment.</div>
+      </div>
+
+      <div class="panel">
+        <h2>Colonne EN (cibles)</h2>
+        <div class="scrollBox" id="enBox"></div>
+        <div class="small">Astuce : sur un dépôt correct, l’audio se lance automatiquement 🔊</div>
+      </div>
+    </div>
+
+    <hr class="sep">
+    <div id="status" class="badge">0 / 15 phrases associées</div>
+    <div class="footerNote">Conseil : après une réussite, répétez la phrase EN à voix haute 2 fois.</div>
+  </div>
+</main>
+
+<script src="js/data.js"></script>
+<script src="js/app.js"></script>
+<script>
+const frBox = document.getElementById('frBox');
+const enBox = document.getElementById('enBox');
+const status = document.getElementById('status');
+const resetBtn = document.getElementById('resetBtn');
+const fsBtn = document.getElementById('fsBtn');
+
+let pairs = []; // {key, fr, en}
+
+function buildPairs(){
+  pairs = [];
+  SCRIPTS.forEach(sc=>{
+    for(let i=0;i<sc.fr.length;i++){
+      const key = sc.id + '-' + (i+1);
+      pairs.push({ key, fr: sc.fr[i], en: sc.en[i] });
+    }
+  });
+}
+
+function render(){
+  frBox.innerHTML = '';
+  enBox.innerHTML = '';
+
+  const frItems = shuffle(pairs);
+  const enItems = shuffle(pairs);
+
+  frItems.forEach(p=>{
+    const d = document.createElement('div');
+    d.className = 'dragCard';
+    d.draggable = true;
+    d.dataset.key = p.key;
+    d.innerHTML = `<strong>FR</strong> — ${escapeHTML(p.fr)}`;
+    d.addEventListener('dragstart', e=>{
+      e.dataTransfer.setData('text/plain', p.key);
+      e.dataTransfer.effectAllowed = 'move';
+    });
+    frBox.appendChild(d);
+  });
+
+  enItems.forEach(p=>{
+    const card = document.createElement('div');
+    card.className = 'dropCard';
+    card.innerHTML = `
+      <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:10px;">
+        <div><strong>EN</strong> — ${escapeHTML(p.en)}</div>
+        <button class="btn" type="button" title="Écouter" onclick="speakEN('${escapeJS(p.en)}')">🔊</button>
+      </div>
+      <div class="dropZone" data-key="${p.key}">
+        <span class="small">Déposez ici la phrase FR correspondante</span>
+        <span class="badge">Drop</span>
+      </div>
+    `;
+    const zone = card.querySelector('.dropZone');
+
+    zone.addEventListener('dragover', e=>{ e.preventDefault(); zone.classList.remove('bad'); });
+
+    zone.addEventListener('drop', e=>{
+      e.preventDefault();
+      const k = e.dataTransfer.getData('text/plain');
+      if(!k) return;
+      if(zone.classList.contains('good')) return;
+
+      if(k === zone.dataset.key){
+        zone.classList.remove('bad');
+        zone.classList.add('good');
+
+        const frText = pairs.find(x=>x.key===k)?.fr || '';
+        zone.innerHTML = `<span><strong>✔ FR :</strong> ${escapeHTML(frText)}</span><span class="badge">OK</span>`;
+
+        const drag = frBox.querySelector(`.dragCard[data-key="${CSS.escape(k)}"]`);
+        if(drag){
+          drag.draggable = false;
+          drag.style.opacity = .45;
+          drag.style.cursor='not-allowed';
+        }
+
+        const enText = pairs.find(x=>x.key===k)?.en || '';
+        speakEN(enText);
+
+        updateStatus();
+      }else{
+        zone.classList.add('bad');
+      }
+    });
+
+    enBox.appendChild(card);
+  });
+
+  updateStatus();
+}
+
+function updateStatus(){
+  const solved = enBox.querySelectorAll('.dropZone.good').length;
+  status.textContent = `${solved} / ${pairs.length} phrases associées`;
+}
+
+function escapeHTML(str){
+  return String(str).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[m]));
+}
+function escapeJS(str){
+  return String(str).replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/\n/g,'\\n');
+}
+
+/* ✅ Plein écran (pratique en salle) */
+fsBtn.addEventListener('click', async ()=>{
+  try{
+    if(!document.fullscreenElement){
+      await document.documentElement.requestFullscreen();
+      fsBtn.textContent = "⛶ Quitter";
+    }else{
+      await document.exitFullscreen();
+      fsBtn.textContent = "⛶ Plein écran";
+    }
+  }catch(e){
+    alert("Le plein écran n’est pas disponible sur ce navigateur.");
+  }
+});
+
+buildPairs();
+render();
+resetBtn.addEventListener('click', ()=>render());
+</script>
+</body>
+</html>

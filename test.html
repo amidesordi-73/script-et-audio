@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Test final – Emergency Calls (Random)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header>
+  <div>
+  <div class="header-left">
+  <img src="img/mycup-sftrf.png" alt="My Cup of T + SFTRF" class="header-logo">
+  <div>
+    <div class="title">Test final — Appels d’urgence (aléatoire)</div>
+    <div class="subtitle">Choisissez la bonne traduction anglaise • Score en % • Relançable</div>
+  </div>
+  <div class="right">
+    <a class="btn" href="index.html">⬅ Retour à l’accueil</a>
+    <a class="btn" href="dragdrop.html">Drag & Drop</a>
+    <button class="btn" id="restartBtn" type="button">🔄 Relancer</button>
+  </div>
+  <style>
+  .header-left{
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  .header-logo{
+    height: 48px;
+    width: auto;
+    flex-shrink: 0;
+  }
+</style>
+
+</header>
+
+<main>
+  <div class="card">
+    <div id="screenStart">
+      <div class="h1">Consigne</div>
+      <p class="p">
+        Pour chaque question, lisez la phrase <strong>FR</strong> puis choisissez la bonne phrase <strong>EN</strong>.
+        Vous pouvez écouter l’anglais avec 🔊.
+      </p>
+      <p class="p small">Le test sélectionne <strong>10 questions au hasard</strong> parmi 75 phrases (15 scripts × 5).</p>
+      <p class="p"><button class="btn" id="startBtn" type="button">▶️ Démarrer le test</button></p>
+    </div>
+
+    <div id="screenQuiz" style="display:none;">
+      <div class="qWrap">
+        <div class="badge" id="progress">Question 1 / 10</div>
+        <div class="qTitle" id="qFR"></div>
+        <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+          <button class="btn" id="playBtn" type="button">🔊 Écouter l’anglais (réponse)</button>
+          <span class="small">Astuce : écoutez après avoir répondu, puis répétez.</span>
+        </div>
+        <div id="choices"></div>
+        <div id="feedback" class="small"></div>
+        <div style="display:flex; gap:10px; margin-top:10px;">
+          <button class="btn" id="nextBtn" type="button" disabled>Suivant ➜</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="screenEnd" style="display:none;">
+      <div class="h1">Résultat</div>
+      <p class="p" id="scoreLine"></p>
+      <p class="p"><button class="btn" id="restartBtn2" type="button">🔄 Refaire un test aléatoire</button></p>
+      <div class="footerNote">Conseil : rejouez le test 2 fois, puis repassez sur l’exercice Drag & Drop.</div>
+    </div>
+  </div>
+</main>
+
+<script src="js/data.js"></script>
+<script src="js/app.js"></script>
+<script>
+const startBtn = document.getElementById('startBtn');
+const restartBtn = document.getElementById('restartBtn');
+const restartBtn2 = document.getElementById('restartBtn2');
+const screenStart = document.getElementById('screenStart');
+const screenQuiz = document.getElementById('screenQuiz');
+const screenEnd = document.getElementById('screenEnd');
+
+const progress = document.getElementById('progress');
+const qFR = document.getElementById('qFR');
+const choicesEl = document.getElementById('choices');
+const feedback = document.getElementById('feedback');
+const nextBtn = document.getElementById('nextBtn');
+const playBtn = document.getElementById('playBtn');
+const scoreLine = document.getElementById('scoreLine');
+
+let pool = [];
+let questions = [];
+let idx = 0;
+let score = 0;
+let locked = false;
+
+function buildPool(){
+  pool = [];
+  SCRIPTS.forEach(sc=>{
+    for(let i=0;i<sc.fr.length;i++){
+      pool.push({ fr: sc.fr[i], en: sc.en[i] });
+    }
+  });
+}
+
+function start(){
+  buildPool();
+  const selected = shuffle(pool).slice(0, 10);
+  questions = selected.map(q=>{
+    // Build 3 distractors
+    const distractors = shuffle(pool.filter(p=>p.en!==q.en)).slice(0,3).map(p=>p.en);
+    const opts = shuffle([q.en, ...distractors]);
+    return { fr: q.fr, en: q.en, options: opts };
+  });
+
+  idx = 0; score = 0; locked = false;
+
+  screenStart.style.display = 'none';
+  screenEnd.style.display = 'none';
+  screenQuiz.style.display = 'block';
+  renderQuestion();
+}
+
+function renderQuestion(){
+  locked = false;
+  nextBtn.disabled = true;
+  feedback.textContent = '';
+  choicesEl.innerHTML = '';
+
+  const q = questions[idx];
+  progress.textContent = `Question ${idx+1} / ${questions.length}`;
+  qFR.textContent = `FR : ${q.fr}`;
+
+  playBtn.onclick = ()=> speakEN(q.en);
+
+  q.options.forEach(opt=>{
+    const div = document.createElement('div');
+    div.className = 'choice';
+    div.textContent = opt;
+    div.addEventListener('click', ()=>{
+      if(locked) return;
+      locked = true;
+      const isCorrect = (opt === q.en);
+      if(isCorrect){
+        div.classList.add('correct');
+        score += 1;
+        feedback.textContent = "✅ Correct. Cliquez sur 🔊 et répétez la phrase.";
+      }else{
+        div.classList.add('wrong');
+        feedback.textContent = "❌ Incorrect. Cliquez sur 🔊 pour écouter la bonne réponse.";
+        // highlight correct
+        [...choicesEl.children].forEach(c=>{
+          if(c.textContent === q.en) c.classList.add('correct');
+        });
+      }
+      nextBtn.disabled = false;
+    });
+    choicesEl.appendChild(div);
+  });
+}
+
+nextBtn.addEventListener('click', ()=>{
+  if(idx < questions.length-1){
+    idx += 1;
+    renderQuestion();
+  }else{
+    finish();
+  }
+});
+
+function finish(){
+  screenQuiz.style.display = 'none';
+  screenEnd.style.display = 'block';
+  const pct = Math.round((score / questions.length) * 100);
+  scoreLine.innerHTML = `<strong>Votre score :</strong> ${pct}% (${score} / ${questions.length})`;
+}
+
+startBtn.addEventListener('click', start);
+restartBtn.addEventListener('click', ()=>{ screenStart.style.display='block'; screenQuiz.style.display='none'; screenEnd.style.display='none'; });
+restartBtn2.addEventListener('click', start);
+</script>
+</body>
+</html>
